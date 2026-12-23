@@ -81,6 +81,8 @@ class GeneratorCachingIteratorAggregate extends CountableIteratorAggregate
      */
     private readonly CachingIterator $cachingIterator;
 
+    private bool $initialized = false;
+
     /**
      * Initializes the caching iterator with a generator or a callable returning a generator.
      *
@@ -107,10 +109,18 @@ class GeneratorCachingIteratorAggregate extends CountableIteratorAggregate
      */
     public function getIterator(): Traversable
     {
-        if ($this->cachingIterator->getCache()) {
-            yield from $this->cachingIterator->getCache();
-        } else {
-            yield from $this->cachingIterator;
+        if (! $this->initialized) {
+            $this->cachingIterator->rewind();
+            $this->initialized = true;
+        }
+
+        yield from $this->cachingIterator->getCache();
+
+        while ($this->cachingIterator->valid()) {
+            $this->cachingIterator->next();
+            if ($this->cachingIterator->valid()) {
+                yield $this->cachingIterator->key() => $this->cachingIterator->current();
+            }
         }
     }
 }

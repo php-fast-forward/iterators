@@ -97,4 +97,29 @@ final class GeneratorRewindableIteratorTest extends TestCase
         self::assertSame('y', $it->key());
         self::assertSame(20, $it->current());
     }
+
+    /**
+     * @return void
+     */
+    #[Test]
+    public function partialReadsResumeTheSourceAndReplayWithoutRepeatingSideEffects(): void
+    {
+        foreach ([false, true] as $callable) {
+            foreach ([[], ['A', 'B', 'C']] as $values) {
+                $runs = 0;
+                $factory = static function () use (&$runs, $values): Generator {
+                    ++$runs;
+                    yield from $values;
+                };
+                $aggregate = new GeneratorCachingIteratorAggregate($callable ? $factory : $factory());
+                foreach ($aggregate as $value) {
+                    break;
+                }
+
+                self::assertSame($values, iterator_to_array($aggregate, false));
+                self::assertSame($values, iterator_to_array($aggregate, false));
+                self::assertSame(1, $runs);
+            }
+        }
+    }
 }
