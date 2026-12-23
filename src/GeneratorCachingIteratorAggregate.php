@@ -83,6 +83,8 @@ class GeneratorCachingIteratorAggregate extends CountableIteratorAggregate
 
     private bool $initialized = false;
 
+    private array $cache = [];
+
     /**
      * Initializes the caching iterator with a generator or a callable returning a generator.
      *
@@ -96,7 +98,7 @@ class GeneratorCachingIteratorAggregate extends CountableIteratorAggregate
             $generator = (new ClosureFactoryIteratorAggregate($generator))->getIterator();
         }
 
-        $this->cachingIterator = new CachingIterator($generator, CachingIterator::FULL_CACHE);
+        $this->cachingIterator = new CachingIterator($generator, 0);
     }
 
     /**
@@ -114,13 +116,16 @@ class GeneratorCachingIteratorAggregate extends CountableIteratorAggregate
             $this->initialized = true;
         }
 
-        yield from $this->cachingIterator->getCache();
-
-        while ($this->cachingIterator->valid()) {
-            $this->cachingIterator->next();
-            if ($this->cachingIterator->valid()) {
-                yield $this->cachingIterator->key() => $this->cachingIterator->current();
+        for ($position = 0;; ++$position) {
+            if (! isset($this->cache[$position])) {
+                if (! $this->cachingIterator->valid()) {
+                    return;
+                }
+                $this->cache[] = [$this->cachingIterator->key(), $this->cachingIterator->current()];
+                $this->cachingIterator->next();
             }
+            [$key, $value] = $this->cache[$position];
+            yield $key => $value;
         }
     }
 }

@@ -3,4 +3,4 @@ category: fixed
 type: patch
 ---
 
-Preserve unread generator values when replaying a partially consumed cache.
+Preserve unread generator values and original keys when replaying a partially consumed cache.
