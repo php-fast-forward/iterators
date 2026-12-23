@@ -18,7 +18,7 @@ declare(strict_types=1);
 
 namespace FastForward\Iterator;
 
-use CachingIterator;
+use Iterator;
 use Generator;
 use Traversable;
 
@@ -76,12 +76,7 @@ use Traversable;
  */
 class GeneratorCachingIteratorAggregate extends CountableIteratorAggregate
 {
-    /**
-     * @var CachingIterator the caching iterator that stores generated values
-     */
-    private readonly CachingIterator $cachingIterator;
-
-    private bool $initialized = false;
+    private ?Iterator $source;
 
     private array $cache = [];
 
@@ -98,7 +93,7 @@ class GeneratorCachingIteratorAggregate extends CountableIteratorAggregate
             $generator = (new ClosureFactoryIteratorAggregate($generator))->getIterator();
         }
 
-        $this->cachingIterator = new CachingIterator($generator, 0);
+        $this->source = $generator;
     }
 
     /**
@@ -111,18 +106,22 @@ class GeneratorCachingIteratorAggregate extends CountableIteratorAggregate
      */
     public function getIterator(): Traversable
     {
-        if (! $this->initialized) {
-            $this->cachingIterator->rewind();
-            $this->initialized = true;
-        }
-
         for ($position = 0;; ++$position) {
             if (! isset($this->cache[$position])) {
-                if (! $this->cachingIterator->valid()) {
+                if (! $this->source instanceof Iterator) {
                     return;
                 }
-                $this->cache[] = [$this->cachingIterator->key(), $this->cachingIterator->current()];
-                $this->cachingIterator->next();
+                if (0 === $position) {
+                    $this->source->rewind();
+                } else {
+                    $this->source->next();
+                }
+                if (! $this->source->valid()) {
+                    $this->source = null;
+
+                    return;
+                }
+                $this->cache[] = [$this->source->key(), $this->source->current()];
             }
             [$key, $value] = $this->cache[$position];
             yield $key => $value;

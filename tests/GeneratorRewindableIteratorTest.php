@@ -142,4 +142,28 @@ final class GeneratorRewindableIteratorTest extends TestCase
             self::assertSame([['42', 'A'], ['43', 'B'], ['42', 'C']], $pairs);
         }
     }
+
+    /**
+     * @return void
+     */
+    #[Test]
+    public function stoppingEarlyDoesNotReadPastTheRequestedPrefix(): void
+    {
+        $aggregate = new GeneratorCachingIteratorAggregate(static function (): Generator {
+            yield 'A';
+            yield 'B';
+
+            throw new RuntimeException('End of source');
+        });
+
+        foreach ($aggregate as $value) {
+            self::assertSame('A', $value);
+
+            break;
+        }
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('End of source');
+        iterator_to_array($aggregate);
+    }
 }
