@@ -5,12 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.3.4] - 2026-11-25
+## [1.3.4] - 2026-12-23
 
 ### Changed
 
 - Group Dependabot dependency updates by ecosystem and dependency type. ([#16](https://github.com/php-fast-forward/iterators/pull/16))
 - Pin the reusable DevTools Wiki workflow to the stable v1.26.0 release so unrelated upstream commits no longer trigger SHA-only dependency updates. ([#19](https://github.com/php-fast-forward/iterators/pull/19))
+
+### Fixed
+
+- Support arrays and non-countable one-shot sources in debugIterable. ([#25](https://github.com/php-fast-forward/iterators/pull/25))
 
 ## [1.3.3] - 2026-11-11
 
