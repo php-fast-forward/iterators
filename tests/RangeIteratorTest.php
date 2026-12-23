@@ -181,4 +181,31 @@ final class RangeIteratorTest extends TestCase
             }
         }
     }
+
+    /**
+     * @return void
+     */
+    #[Test]
+    public function accumulatedRoundingAndLargeStepsRespectTheExactBoundary(): void
+    {
+        foreach ([false, true] as $includeBoundary) {
+            foreach ([[0, 1], [1, 0]] as [$start, $end]) {
+                $range = new RangeIterator($start, $end, 0.0001, $includeBoundary);
+                $values = iterator_to_array($range, false);
+                self::assertCount(10001, $values);
+                self::assertSame(count($values), count($range));
+                self::assertEquals($end, end($values));
+            }
+            foreach ([[0, 1999999999999], [1999999999999, 0]] as [$start, $end]) {
+                $range = new RangeIterator($start, $end, 1e12, $includeBoundary);
+                $values = iterator_to_array($range, false);
+                self::assertCount($includeBoundary ? 3 : 2, $values);
+                self::assertSame(count($values), count($range));
+                foreach ($values as $value) {
+                    self::assertGreaterThanOrEqual(min($start, $end), $value);
+                    self::assertLessThanOrEqual(max($start, $end), $value);
+                }
+            }
+        }
+    }
 }

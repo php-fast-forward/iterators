@@ -86,11 +86,6 @@ use InvalidArgumentException;
 class RangeIterator implements Iterator, Countable
 {
     /**
-     * @var float floating-point comparison tolerance
-     */
-    private const float EPSILON = 1.0E-12;
-
-    /**
      * @var int the current key (index) in the iteration
      */
     private int $key = 0;
@@ -104,11 +99,6 @@ class RangeIterator implements Iterator, Countable
      * @var float|int the step size for each iteration
      */
     private readonly float|int $step;
-
-    /**
-     * @var bool indicates whether the iterator should force the boundary value when the next step would overshoot the range
-     */
-    private bool $boundaryYielded = false;
 
     /**
      * Initializes the RangeIterator.
@@ -169,23 +159,14 @@ class RangeIterator implements Iterator, Countable
      */
     public function next(): void
     {
-        $projected = $this->current + $this->step;
-
-        if (
-            $this->includeBoundary
-            && ! $this->boundaryYielded
-            && ! $this->isAtBoundary($this->current)
-            && $this->wouldOvershoot($projected)
-        ) {
-            $this->current = $this->end;
-            $this->boundaryYielded = true;
-            ++$this->key;
-
-            return;
-        }
-
-        $this->current = $projected;
         ++$this->key;
+        $this->current = $this->start + $this->key * $this->step;
+
+        if ($this->valid()) {
+            $this->current = $this->step > 0
+                ? min($this->current, $this->end)
+                : max($this->current, $this->end);
+        }
     }
 
     /**
@@ -195,7 +176,6 @@ class RangeIterator implements Iterator, Countable
      */
     public function rewind(): void
     {
-        $this->boundaryYielded = false;
         $this->current = $this->start;
         $this->key = 0;
     }
@@ -207,9 +187,7 @@ class RangeIterator implements Iterator, Countable
      */
     public function valid(): bool
     {
-        return $this->step > 0
-            ? $this->current <= $this->end + abs($this->step) * self::EPSILON
-            : $this->current >= $this->end - abs($this->step) * self::EPSILON;
+        return $this->key < $this->count();
     }
 
     /**
@@ -227,46 +205,18 @@ class RangeIterator implements Iterator, Countable
 
         $step = abs($this->step);
         $quotient = $length / $step;
-        $wholeSteps = (int) floor($quotient + self::EPSILON);
+        $nearest = round($quotient);
+        if (abs($quotient - $nearest) <= 4 * \PHP_FLOAT_EPSILON * max(1, $quotient)) {
+            $quotient = $nearest;
+        }
+        $wholeSteps = (int) floor($quotient);
         $count = $wholeSteps + 1;
-        $hasRemainder = abs($quotient - $wholeSteps) > self::EPSILON;
+        $hasRemainder = $quotient > $wholeSteps;
 
         if ($this->includeBoundary && $hasRemainder) {
             ++$count;
         }
 
         return $count;
-    }
-
-    /**
-     * Checks whether the given value is effectively equal to the range boundary.
-     *
-     * This method accounts for floating-point precision issues by using a tolerance value (EPSILON)
-     * to determine if the current value is close enough to the end value to be considered at the boundary.
-     *
-     * @param float|int $value the value to check against the boundary
-     *
-     * @return bool true if the value is effectively at the boundary, false otherwise
-     */
-    private function isAtBoundary(float|int $value): bool
-    {
-        return abs($value - $this->end) <= abs($this->step) * self::EPSILON;
-    }
-
-    /**
-     * Checks whether the projected next value would exceed the range boundary.
-     *
-     * This method is used to determine if the next step would overshoot the end value,
-     * which is important when the `includeBoundary` option is enabled to ensure thatthe boundary value is yielded when appropriate.
-     *
-     * @param float|int $projected the next value after applying the step
-     *
-     * @return bool true if the projected value would overshoot the end boundary, false otherwise
-     */
-    private function wouldOvershoot(float|int $projected): bool
-    {
-        return $this->step > 0
-            ? $projected > $this->end + abs($this->step) * self::EPSILON
-            : $projected < $this->end - abs($this->step) * self::EPSILON;
     }
 }
