@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 namespace FastForward\Iterator;
 
+use OverflowException;
 use Iterator;
 use Countable;
 use InvalidArgumentException;
@@ -187,25 +188,35 @@ class RangeIterator implements Iterator, Countable
      */
     public function valid(): bool
     {
-        return $this->key < $this->count();
+        return $this->key <= $this->lastIndex();
     }
 
     /**
      * Counts the total number of steps in the range.
      *
      * @return int the number of elements in the range
+     *
+     * @throws OverflowException when the count cannot fit in a PHP integer
      */
     public function count(): int
     {
-        $length = abs($this->end - $this->start);
-
-        if (0 == $length) {
-            return 1;
+        $last = $this->lastIndex();
+        if ($last >= \PHP_INT_MAX) {
+            throw new OverflowException('The range size exceeds PHP_INT_MAX.');
         }
 
+        return (int) $last + 1;
+    }
+
+    /**
+     * @return float|int the final index, even when the count exceeds PHP_INT_MAX
+     */
+    private function lastIndex(): float|int
+    {
+        $length = abs($this->end - $this->start);
         $step = abs($this->step);
         if (\is_int($length) && \is_int($step)) {
-            return intdiv($length, $step) + 1 + (int) ($this->includeBoundary && 0 !== $length % $step);
+            return intdiv($length, $step) + (int) ($this->includeBoundary && 0 !== $length % $step);
         }
 
         $quotient = $length / $step;
@@ -213,14 +224,7 @@ class RangeIterator implements Iterator, Countable
         if (abs($quotient - $nearest) <= 4 * \PHP_FLOAT_EPSILON * max(1, $quotient)) {
             $quotient = $nearest;
         }
-        $wholeSteps = (int) floor($quotient);
-        $count = $wholeSteps + 1;
-        $hasRemainder = $quotient > $wholeSteps;
 
-        if ($this->includeBoundary && $hasRemainder) {
-            ++$count;
-        }
-
-        return $count;
+        return $this->includeBoundary ? ceil($quotient) : floor($quotient);
     }
 }

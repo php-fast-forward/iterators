@@ -214,4 +214,22 @@ final class RangeIteratorTest extends TestCase
             }
         }
     }
+
+    /**
+     * @return void
+     */
+    #[Test]
+    public function readingAPrefixDoesNotRequireARepresentableCount(): void
+    {
+        foreach ([new RangeIterator(0, \PHP_INT_MAX), new RangeIterator(0, 1, 1e-19)] as $range) {
+            $values = iterator_to_array(new LimitIterator($range, 0, 3), false);
+            self::assertCount(3, $values);
+            self::assertSame(0, $values[0]);
+            self::assertGreaterThan($values[0], $values[1]);
+            self::assertGreaterThan($values[1], $values[2]);
+        }
+
+        $this->expectException(OverflowException::class);
+        count(new RangeIterator(0, \PHP_INT_MAX));
+    }
 }
