@@ -18,7 +18,7 @@ declare(strict_types=1);
 
 namespace FastForward\Iterator;
 
-use CachingIterator;
+use Iterator;
 use Generator;
 use Traversable;
 
@@ -76,10 +76,9 @@ use Traversable;
  */
 class GeneratorCachingIteratorAggregate extends CountableIteratorAggregate
 {
-    /**
-     * @var CachingIterator the caching iterator that stores generated values
-     */
-    private readonly CachingIterator $cachingIterator;
+    private ?Iterator $source;
+
+    private array $cache = [];
 
     /**
      * Initializes the caching iterator with a generator or a callable returning a generator.
@@ -94,7 +93,7 @@ class GeneratorCachingIteratorAggregate extends CountableIteratorAggregate
             $generator = (new ClosureFactoryIteratorAggregate($generator))->getIterator();
         }
 
-        $this->cachingIterator = new CachingIterator($generator, CachingIterator::FULL_CACHE);
+        $this->source = $generator;
     }
 
     /**
@@ -107,10 +106,25 @@ class GeneratorCachingIteratorAggregate extends CountableIteratorAggregate
      */
     public function getIterator(): Traversable
     {
-        if ($this->cachingIterator->getCache()) {
-            yield from $this->cachingIterator->getCache();
-        } else {
-            yield from $this->cachingIterator;
+        for ($position = 0;; ++$position) {
+            if (! isset($this->cache[$position])) {
+                if (! $this->source instanceof Iterator) {
+                    return;
+                }
+                if (0 === $position) {
+                    $this->source->rewind();
+                } else {
+                    $this->source->next();
+                }
+                if (! $this->source->valid()) {
+                    $this->source = null;
+
+                    return;
+                }
+                $this->cache[] = [$this->source->key(), $this->source->current()];
+            }
+            [$key, $value] = $this->cache[$position];
+            yield $key => $value;
         }
     }
 }
