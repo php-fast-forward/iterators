@@ -152,4 +152,33 @@ final class RangeIteratorTest extends TestCase
         self::assertSame([2], $result);
         self::assertSame(1, $it->count());
     }
+
+    /**
+     * @return void
+     */
+    #[Test]
+    public function smallAndDecimalRangesHaveConsistentBoundsAndCounts(): void
+    {
+        foreach ([
+            [0, 1e-13, 5e-14, [0, 5e-14, 1e-13]],
+            [1e-13, 0, 5e-14, [1e-13, 5e-14, 0.0]],
+            [0, 1e-13, 6e-14, [0, 6e-14]],
+            [1e-13, 0, 6e-14, [1e-13, 4e-14]],
+            [0, 0, 5e-14, [0]],
+            [0, 0.3, 0.1, [0, 0.1, 0.2, 0.3]],
+            [0.3, 0, 0.1, [0.3, 0.2, 0.1, 0.0]],
+        ] as [$start, $end, $step, $expected]) {
+            foreach ([false, true] as $includeBoundary) {
+                $values = $expected;
+                if ($includeBoundary && abs(end($values) - $end) > $step * 1e-12) {
+                    $values[] = $end;
+                }
+                $range = new RangeIterator($start, $end, $step, $includeBoundary);
+                $actual = iterator_to_array(new LimitIterator($range, 0, 30), false);
+                self::assertCount(count($values), $actual);
+                self::assertEqualsWithDelta($values, $actual, $step * 1e-12);
+                self::assertSame(count($actual), count($range));
+            }
+        }
+    }
 }

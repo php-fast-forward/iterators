@@ -208,8 +208,8 @@ class RangeIterator implements Iterator, Countable
     public function valid(): bool
     {
         return $this->step > 0
-            ? $this->current <= $this->end + self::EPSILON
-            : $this->current >= $this->end - self::EPSILON;
+            ? $this->current <= $this->end + abs($this->step) * self::EPSILON
+            : $this->current >= $this->end - abs($this->step) * self::EPSILON;
     }
 
     /**
@@ -221,7 +221,7 @@ class RangeIterator implements Iterator, Countable
     {
         $length = abs($this->end - $this->start);
 
-        if ($length <= self::EPSILON) {
+        if (0 == $length) {
             return 1;
         }
 
@@ -250,7 +250,7 @@ class RangeIterator implements Iterator, Countable
      */
     private function isAtBoundary(float|int $value): bool
     {
-        return abs($value - $this->end) <= self::EPSILON;
+        return abs($value - $this->end) <= abs($this->step) * self::EPSILON;
     }
 
     /**
@@ -266,7 +266,7 @@ class RangeIterator implements Iterator, Countable
     private function wouldOvershoot(float|int $projected): bool
     {
         return $this->step > 0
-            ? $projected > $this->end + self::EPSILON
-            : $projected < $this->end - self::EPSILON;
+            ? $projected > $this->end + abs($this->step) * self::EPSILON
+            : $projected < $this->end - abs($this->step) * self::EPSILON;
     }
 }
