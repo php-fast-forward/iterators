@@ -152,4 +152,87 @@ final class RangeIteratorTest extends TestCase
         self::assertSame([2], $result);
         self::assertSame(1, $it->count());
     }
+
+    /**
+     * @return void
+     */
+    #[Test]
+    public function smallAndDecimalRangesHaveConsistentBoundsAndCounts(): void
+    {
+        foreach ([
+            [0, 1e-13, 5e-14, [0, 5e-14, 1e-13]],
+            [1e-13, 0, 5e-14, [1e-13, 5e-14, 0.0]],
+            [0, 1e-13, 6e-14, [0, 6e-14]],
+            [1e-13, 0, 6e-14, [1e-13, 4e-14]],
+            [0, 0, 5e-14, [0]],
+            [0, 0.3, 0.1, [0, 0.1, 0.2, 0.3]],
+            [100, 100.3, 0.1, [100, 100.1, 100.2, 100.3]],
+            [100.3, 100, 0.1, [100.3, 100.2, 100.1, 100]],
+            [100, 100.29, 0.1, [100, 100.1, 100.2]],
+            [0.3, 0, 0.1, [0.3, 0.2, 0.1, 0.0]],
+        ] as [$start, $end, $step, $expected]) {
+            foreach ([false, true] as $includeBoundary) {
+                $values = $expected;
+                if ($includeBoundary && abs(end($values) - $end) > $step * 1e-12) {
+                    $values[] = $end;
+                }
+                $range = new RangeIterator($start, $end, $step, $includeBoundary);
+                $actual = iterator_to_array(new LimitIterator($range, 0, 30), false);
+                self::assertCount(count($values), $actual);
+                self::assertEqualsWithDelta($values, $actual, $step * 1e-12);
+                self::assertSame(count($actual), count($range));
+            }
+        }
+    }
+
+    /**
+     * @return void
+     */
+    #[Test]
+    public function accumulatedRoundingAndLargeStepsRespectTheExactBoundary(): void
+    {
+        foreach ([false, true] as $includeBoundary) {
+            foreach ([[0, 1], [1, 0]] as [$start, $end]) {
+                $range = new RangeIterator($start, $end, 0.0001, $includeBoundary);
+                $values = iterator_to_array($range, false);
+                self::assertCount(10001, $values);
+                self::assertSame(count($values), count($range));
+                self::assertEquals($end, end($values));
+            }
+            foreach ([[0, 1999999999999999], [1999999999999999, 0]] as [$start, $end]) {
+                $range = new RangeIterator($start, $end, 1000000000000000, $includeBoundary);
+                $values = iterator_to_array($range, false);
+                self::assertCount($includeBoundary ? 3 : 2, $values);
+                self::assertSame(count($values), count($range));
+            }
+            foreach ([[0, 1999999999999], [1999999999999, 0]] as [$start, $end]) {
+                $range = new RangeIterator($start, $end, 1e12, $includeBoundary);
+                $values = iterator_to_array($range, false);
+                self::assertCount($includeBoundary ? 3 : 2, $values);
+                self::assertSame(count($values), count($range));
+                foreach ($values as $value) {
+                    self::assertGreaterThanOrEqual(min($start, $end), $value);
+                    self::assertLessThanOrEqual(max($start, $end), $value);
+                }
+            }
+        }
+    }
+
+    /**
+     * @return void
+     */
+    #[Test]
+    public function readingAPrefixDoesNotRequireARepresentableCount(): void
+    {
+        foreach ([new RangeIterator(0, \PHP_INT_MAX), new RangeIterator(0, 1, 1e-19)] as $range) {
+            $values = iterator_to_array(new LimitIterator($range, 0, 3), false);
+            self::assertCount(3, $values);
+            self::assertSame(0, $values[0]);
+            self::assertGreaterThan($values[0], $values[1]);
+            self::assertGreaterThan($values[1], $values[2]);
+        }
+
+        $this->expectException(OverflowException::class);
+        count(new RangeIterator(0, \PHP_INT_MAX));
+    }
 }

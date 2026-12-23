@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Support arrays and non-countable one-shot sources in debugIterable. ([#25](https://github.com/php-fast-forward/iterators/pull/25))
+- Keep floating-point ranges within their endpoints and align traversal with count across small and large steps. ([#24](https://github.com/php-fast-forward/iterators/pull/24))
 
 ## [1.3.3] - 2026-11-11
 
