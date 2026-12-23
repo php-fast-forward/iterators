@@ -97,4 +97,73 @@ final class GeneratorRewindableIteratorTest extends TestCase
         self::assertSame('y', $it->key());
         self::assertSame(20, $it->current());
     }
+
+    /**
+     * @return void
+     */
+    #[Test]
+    public function partialReadsResumeTheSourceAndReplayWithoutRepeatingSideEffects(): void
+    {
+        foreach ([false, true] as $callable) {
+            foreach ([[], ['A', 'B', 'C']] as $values) {
+                $runs = 0;
+                $factory = static function () use (&$runs, $values): Generator {
+                    ++$runs;
+                    yield from $values;
+                };
+                $aggregate = new GeneratorCachingIteratorAggregate($callable ? $factory : $factory());
+                foreach ($aggregate as $value) {
+                    break;
+                }
+
+                self::assertSame($values, iterator_to_array($aggregate, false));
+                self::assertSame($values, iterator_to_array($aggregate, false));
+                self::assertSame(1, $runs);
+            }
+        }
+    }
+
+    /**
+     * @return void
+     */
+    #[Test]
+    public function replayPreservesNumericStringAndRepeatedKeys(): void
+    {
+        $aggregate = new GeneratorCachingIteratorAggregate(static function (): Generator {
+            yield '42' => 'A';
+            yield '43' => 'B';
+            yield '42' => 'C';
+        });
+        foreach ([1, 2] as $pass) {
+            $pairs = [];
+            foreach ($aggregate as $key => $value) {
+                $pairs[] = [$key, $value];
+            }
+            self::assertSame([['42', 'A'], ['43', 'B'], ['42', 'C']], $pairs);
+        }
+    }
+
+    /**
+     * @return void
+     */
+    #[Test]
+    public function stoppingEarlyDoesNotReadPastTheRequestedPrefix(): void
+    {
+        $aggregate = new GeneratorCachingIteratorAggregate(static function (): Generator {
+            yield 'A';
+            yield 'B';
+
+            throw new RuntimeException('End of source');
+        });
+
+        foreach ($aggregate as $value) {
+            self::assertSame('A', $value);
+
+            break;
+        }
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('End of source');
+        iterator_to_array($aggregate);
+    }
 }
