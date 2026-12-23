@@ -221,7 +221,8 @@ class RangeIterator implements Iterator, Countable
 
         $quotient = $length / $step;
         $nearest = round($quotient);
-        if (abs($quotient - $nearest) <= 4 * \PHP_FLOAT_EPSILON * max(1, $quotient)) {
+        if ($this->start + $nearest * $this->step === (float) $this->end
+            || abs($quotient - $nearest) <= 4 * \PHP_FLOAT_EPSILON * max(1, $quotient)) {
             $quotient = $nearest;
         }
 
