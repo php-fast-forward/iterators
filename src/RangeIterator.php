@@ -204,6 +204,10 @@ class RangeIterator implements Iterator, Countable
         }
 
         $step = abs($this->step);
+        if (\is_int($length) && \is_int($step)) {
+            return intdiv($length, $step) + 1 + (int) ($this->includeBoundary && 0 !== $length % $step);
+        }
+
         $quotient = $length / $step;
         $nearest = round($quotient);
         if (abs($quotient - $nearest) <= 4 * \PHP_FLOAT_EPSILON * max(1, $quotient)) {

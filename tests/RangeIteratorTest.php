@@ -196,6 +196,12 @@ final class RangeIteratorTest extends TestCase
                 self::assertSame(count($values), count($range));
                 self::assertEquals($end, end($values));
             }
+            foreach ([[0, 1999999999999999], [1999999999999999, 0]] as [$start, $end]) {
+                $range = new RangeIterator($start, $end, 1000000000000000, $includeBoundary);
+                $values = iterator_to_array($range, false);
+                self::assertCount($includeBoundary ? 3 : 2, $values);
+                self::assertSame(count($values), count($range));
+            }
             foreach ([[0, 1999999999999], [1999999999999, 0]] as [$start, $end]) {
                 $range = new RangeIterator($start, $end, 1e12, $includeBoundary);
                 $values = iterator_to_array($range, false);
