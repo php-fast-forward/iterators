@@ -116,4 +116,42 @@ final class FunctionsTest extends TestCase
             TXT;
         self::assertStringContainsString($expectedBlock, $output);
     }
+
+    /**
+     * @return void
+     */
+    #[Test]
+    public function debugIterableSupportsArraysAndOneShotSources(): void
+    {
+        foreach ([null, 'Values'] as $section) {
+            foreach ([[], [1, 2]] as $values) {
+                $runs = 0;
+                $factory = static function () use (&$runs, $values): Generator {
+                    ++$runs;
+                    yield from $values;
+                };
+                foreach ([$values, $factory(), new ArrayIterator($values)] as $input) {
+                    ob_start();
+                    try {
+                        debugIterable($input, $section);
+                        $output = ob_get_contents();
+                    } finally {
+                        ob_end_clean();
+                    }
+                    self::assertStringContainsString(
+                        'Length: ' . (is_countable($input) ? count($values) : 'unknown'),
+                        $output
+                    );
+                    self::assertStringContainsString(
+                        '=== ' . ($section ?? (is_array($input) ? 'array' : $input::class)) . ' ===',
+                        $output
+                    );
+                    foreach ($values as $key => $value) {
+                        self::assertStringContainsString('  ' . $key . ' => ' . $value . ',', $output);
+                    }
+                }
+                self::assertSame(1, $runs);
+            }
+        }
+    }
 }

@@ -25,7 +25,8 @@ use Stringable;
  *
  * This function iterates over a `Traversable` object and prints each key-value pair,
  * along with an optional section title. If no section title is provided, the function
- * uses the class name of the iterable object.
+ * uses the class name of an object or `array` for arrays. Length is reported
+ * as `unknown` when the iterable is not countable, preserving one-shot sources.
  *
  * ## Example Usage:
  *
@@ -57,15 +58,15 @@ use Stringable;
 function debugIterable(iterable $iterable, ?string $section = null): void
 {
     if (! $section) {
-        $section = $iterable::class;
+        $section = \is_array($iterable) ? 'array' : $iterable::class;
     }
 
     printf(
-        '=== %s ===%s%sLength: %d%sOutput: [%s',
+        '=== %s ===%s%sLength: %s%sOutput: [%s',
         $section,
         \PHP_EOL,
         \PHP_EOL,
-        \count($iterable),
+        is_countable($iterable) ? \count($iterable) : 'unknown',
         \PHP_EOL,
         \PHP_EOL
     );
