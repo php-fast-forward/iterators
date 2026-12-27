@@ -2,7 +2,7 @@
 
 Add one independent `.changelog/*.md` fragment for each observable change.
 Use [Fast Forward Changelog](https://github.com/php-fast-forward/changelog)
-through CPX with PHP 8.5 or newer; the package's PHP requirements stay unchanged.
+through CPX with PHP `^8.3`. The package's PHP requirements stay unchanged.
 
 ```sh
 cpx --skip-local fast-forward/changelog help add
